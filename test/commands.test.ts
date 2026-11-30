@@ -26,7 +26,19 @@ function makeOrca(options: {
         if (name === 'workspace.readContext') {
           value = options.context ?? null;
         } else if (name === 'workspace.list') {
-          value = { workspaces: options.workspaces ?? [] };
+          const synthesized =
+            options.context?.workspaceId && options.context.displayName
+              ? [
+                  {
+                    id: options.context.workspaceId,
+                    name: options.context.displayName,
+                    path: '/repo',
+                    branch: options.context.branch,
+                    hostId: null,
+                  },
+                ]
+              : [];
+          value = { workspaces: options.workspaces ?? synthesized };
         } else if (name === 'settings.get') {
           value = { settings: options.settings ?? {} };
         }

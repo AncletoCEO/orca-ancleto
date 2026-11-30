@@ -1,4 +1,5 @@
-import type { Deps, OrcaWorkerApi, WorkspaceContext, WorkspaceSummary } from './types.js';
+import type { Deps, OrcaWorkerApi } from './types.ts';
+import { resolveWorkspace } from './workspace.ts';
 
 export const COMMANDS = [
   'ancleto.init',
@@ -44,15 +45,11 @@ export function createHandlers(
     return typeof value === 'string' && value.trim() ? value.trim() : DEFAULT_CLI;
   };
 
-  const focusedWorkspace = async (): Promise<string | null> => {
-    if (!orca.host.has('workspace.readContext')) {
-      return null;
-    }
-    const context = await orca.host.call<WorkspaceContext | null>('workspace.readContext', {});
-    return context?.workspaceId ?? null;
-  };
-
-  const openTerminal = async (workspaceId: string, action: string, command: string): Promise<void> => {
+  const openTerminal = async (
+    workspaceId: string,
+    action: string,
+    command: string,
+  ): Promise<void> => {
     await orca.host.call('terminal.create', {
       workspaceId,
       title: `Ancleto · ${action}`,
@@ -60,24 +57,25 @@ export function createHandlers(
     });
   };
 
-  const interactive = (action: string, buildCommand: (cli: string) => string) => async (): Promise<void> => {
-    const workspaceId = await focusedWorkspace();
-    if (!workspaceId) {
-      await notify('Ancleto', 'Necesitás un workspace enfocado.');
-      return;
-    }
-    try {
-      const cli = await readCli();
-      await openTerminal(workspaceId, action, buildCommand(cli));
-      await notify('Ancleto', `Lanzado: ${action}`);
-    } catch (error) {
-      await notify('Ancleto', `No pude lanzar ${action}: ${(error as Error).message}`);
-    }
-  };
+  const interactive =
+    (action: string, buildCommand: (cli: string) => string) => async (): Promise<void> => {
+      const workspace = await resolveWorkspace(orca);
+      if (!workspace) {
+        await notify('Ancleto', 'Necesitás un workspace enfocado.');
+        return;
+      }
+      try {
+        const cli = await readCli();
+        await openTerminal(workspace.workspaceId, action, buildCommand(cli));
+        await notify('Ancleto', `Lanzado: ${action}`);
+      } catch (error) {
+        await notify('Ancleto', `No pude lanzar ${action}: ${(error as Error).message}`);
+      }
+    };
 
   const init = async (): Promise<void> => {
-    const workspaceId = await focusedWorkspace();
-    if (!workspaceId) {
+    const workspace = await resolveWorkspace(orca);
+    if (!workspace) {
       await notify('Ancleto', 'Necesitás un workspace enfocado.');
       return;
     }
@@ -88,7 +86,7 @@ export function createHandlers(
       const lang = typeof settings.lang === 'string' ? settings.lang : 'auto';
       const agent = typeof settings.agent === 'string' ? settings.agent : 'opencode';
       const command = `${cli} init --tier ${tier} --lang ${lang} --agent ${agent}`;
-      await openTerminal(workspaceId, 'init', command);
+      await openTerminal(workspace.workspaceId, 'init', command);
       await notify('Ancleto', 'Inicializando proyecto (configura el MCP del agente).');
     } catch (error) {
       await notify('Ancleto', `No pude inicializar: ${(error as Error).message}`);
@@ -96,22 +94,12 @@ export function createHandlers(
   };
 
   const status = async (): Promise<void> => {
-    const workspaceId = await focusedWorkspace();
-    if (!workspaceId) {
+    const workspace = await resolveWorkspace(orca);
+    if (!workspace) {
       await notify('Ancleto', 'Necesitás un workspace enfocado.');
       return;
     }
-    if (!orca.host.has('workspace.list')) {
-      await notify('Ancleto', 'Orca no ofrece workspace.list en esta versión.');
-      return;
-    }
     try {
-      const listed = await orca.host.call<{ workspaces?: WorkspaceSummary[] }>('workspace.list', {});
-      const workspace = (listed?.workspaces ?? []).find((entry) => entry.id === workspaceId);
-      if (!workspace) {
-        await notify('Ancleto', 'No pude resolver el path del workspace.');
-        return;
-      }
       const cli = await readCli();
       const { bin, args } = splitCli(cli);
       const result = await deps.run(bin, [...args, 'memory', 'status', '--json'], workspace.path);

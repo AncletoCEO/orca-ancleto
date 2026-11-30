@@ -22,6 +22,11 @@ export interface ChangeDetail {
   files: ChangeFile[];
 }
 
+export interface AspecStatus {
+  present: boolean;
+  workspace: boolean;
+}
+
 export interface PanelState {
   changes: ChangeSummary[];
   specs: string[];

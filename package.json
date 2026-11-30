@@ -1,6 +1,6 @@
 {
   "name": "orca-plugin-ancleto",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Plugin de Orca que expone @ancleto/spec (flujo SDD + memoria).",

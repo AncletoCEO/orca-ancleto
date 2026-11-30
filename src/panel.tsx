@@ -18,10 +18,11 @@ import {
   Toolbar,
   Button,
 } from 'orca';
-import type { ChangeSummary } from './protocol.js';
+import type { ChangeSummary } from './protocol.ts';
 
 const changes = atom<ChangeSummary[]>([]);
 const specs = atom<string[]>([]);
+const present = atom<boolean | null>(null);
 const loading = atom(true);
 const error = atom<string | null>(null);
 const filter = atom('');
@@ -30,13 +31,15 @@ const selected = atom<string | null>(null);
 
 async function load(): Promise<void> {
   try {
-    const [nextChanges, nextSpecs] = await Promise.all([
+    const [nextChanges, nextSpecs, status] = await Promise.all([
       plugin.request('changes.list') as unknown as Promise<ChangeSummary[]>,
       plugin.request('specs.list') as unknown as Promise<string[]>,
+      plugin.request('aspec.status') as unknown as Promise<{ present: boolean; workspace: boolean }>,
     ]);
     set(changes, nextChanges);
     set(specs, nextSpecs);
-    set(error, null);
+    set(present, status.present);
+    set(error, status.workspace ? null : 'Necesitás un workspace enfocado.');
   } catch (caught) {
     set(error, (caught as Error).message);
   } finally {
@@ -47,6 +50,15 @@ async function load(): Promise<void> {
 async function act(action: string, change?: string): Promise<void> {
   try {
     await plugin.request('changes.action', { action, ...(change ? { change } : {}) });
+  } catch (caught) {
+    set(error, (caught as Error).message);
+  }
+}
+
+async function initialize(): Promise<void> {
+  try {
+    await plugin.request('aspec.init');
+    await load();
   } catch (caught) {
     set(error, (caught as Error).message);
   }
@@ -65,6 +77,7 @@ export default function Panel() {
   const query = read(filter).toLowerCase();
   const activeTab = read(tab);
   const current = read(selected);
+  const message = read(error);
 
   if (read(loading)) {
     return (
@@ -74,9 +87,31 @@ export default function Panel() {
     );
   }
 
+  if (read(present) === false) {
+    return (
+      <Stack gap="sm">
+        <Heading level={2}>Ancleto</Heading>
+        <EmptyState
+          title="Sin Ancleto en este workspace"
+          description="Inicializá Ancleto para crear aspec/ (SDD + memoria)."
+          icon="folder"
+        />
+        <Toolbar label="Acciones">
+          <Button variant="solid" onPress={() => void initialize()}>
+            Inicializar Ancleto
+          </Button>
+        </Toolbar>
+        {message ? (
+          <Text tone="danger" size="sm">
+            {message}
+          </Text>
+        ) : null}
+      </Stack>
+    );
+  }
+
   const visibleChanges = list.filter((change) => change.name.toLowerCase().includes(query));
   const visibleSpecs = specList.filter((spec) => spec.toLowerCase().includes(query));
-  const message = read(error);
 
   return (
     <Stack gap="sm">

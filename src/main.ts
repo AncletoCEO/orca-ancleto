@@ -1,14 +1,15 @@
 import { execFile } from 'node:child_process';
 import { watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { COMMANDS, createHandlers } from './commands.js';
-import { readChangeDetail, readChanges } from './aspec.js';
-import { listSpecs } from './specs.js';
-import type { ActionId, ChangeSummary } from './protocol.js';
-import type { Deps, OrcaWorkerApi } from './types.js';
+import { COMMANDS, createHandlers } from './commands.ts';
+import { readChangeDetail, readChanges } from './aspec.ts';
+import { listSpecs } from './specs.ts';
+import { resolveWorkspace } from './workspace.ts';
+import type { ActionId } from './protocol.ts';
+import type { Deps, OrcaWorkerApi } from './types.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -32,6 +33,15 @@ async function notify(orca: OrcaWorkerApi, title: string, body?: string): Promis
   }
 }
 
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const deps: Deps = {
     async run(bin, args, cwd) {
@@ -48,29 +58,27 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     orca.commands.register(id, handlers[id]);
   }
 
-  const focused = async (): Promise<{ workspaceId: string; path: string } | null> => {
-    if (!orca.host.has('workspace.readContext') || !orca.host.has('workspace.list')) {
-      return null;
-    }
-    const context = await orca.host.call<{ workspaceId?: string } | null>('workspace.readContext', {});
-    if (!context?.workspaceId) {
-      return null;
-    }
-    const listed = await orca.host.call<{ workspaces?: { id: string; path: string }[] }>(
-      'workspace.list',
-      {},
-    );
-    const workspace = (listed?.workspaces ?? []).find((entry) => entry.id === context.workspaceId);
-    return workspace ? { workspaceId: context.workspaceId, path: workspace.path } : null;
-  };
-
-  const readAspec = async (): Promise<{ changes: ChangeSummary[]; specs: string[] }> => {
-    const workspace = await focused();
+  const readAspec = async (): Promise<{
+    changes: Awaited<ReturnType<typeof readChanges>>;
+    specs: string[];
+    present: boolean;
+    workspace: boolean;
+  }> => {
+    const workspace = await resolveWorkspace(orca);
     if (!workspace) {
-      return { changes: [], specs: [] };
+      return { changes: [], specs: [], present: false, workspace: false };
     }
     const aspecDir = join(workspace.path, 'aspec');
-    return { changes: await readChanges(aspecDir), specs: await listSpecs(aspecDir) };
+    const present =
+      (await pathExists(join(aspecDir, 'config.yaml'))) ||
+      (await pathExists(join(aspecDir, 'changes'))) ||
+      (await pathExists(join(aspecDir, 'specs')));
+    return {
+      changes: await readChanges(aspecDir),
+      specs: await listSpecs(aspecDir),
+      present,
+      workspace: true,
+    };
   };
 
   const broadcast = (): void => {
@@ -104,7 +112,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   };
 
   const performAction = async (action: ActionId, change?: string): Promise<{ ok: boolean }> => {
-    const workspace = await focused();
+    const workspace = await resolveWorkspace(orca);
     if (!workspace) {
       await notify(orca, 'Ancleto', 'Necesitás un workspace enfocado.');
       return { ok: false };
@@ -114,7 +122,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       return { ok: false };
     }
     const settings = orca.host.has('settings.get')
-      ? ((await orca.host.call<{ settings?: Record<string, unknown> }>('settings.get', {})).settings ?? {})
+      ? ((await orca.host.call<{ settings?: Record<string, unknown> }>('settings.get', {})).settings ??
+        {})
       : {};
     const agent = typeof settings.agent === 'string' ? settings.agent : 'opencode';
     try {
@@ -124,7 +133,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       });
       await waitForAgent(launched.terminalId);
       const text = `${SKILL_BY_ACTION[action]}${action === 'new' ? '' : ` ${change ?? ''}`}`.trim();
-      await orca.host.call('terminal.sendText', { terminalId: launched.terminalId, text, enter: true });
+      await orca.host.call('terminal.sendText', {
+        terminalId: launched.terminalId,
+        text,
+        enter: true,
+      });
       await notify(orca, `Ancleto ${action}`, text);
       return { ok: true };
     } catch (error) {
@@ -133,30 +146,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     }
   };
 
-  orca.panels?.handle('changes.list', async () => (await readAspec()).changes);
-  orca.panels?.handle('specs.list', async () => (await readAspec()).specs);
-  orca.panels?.handle('refresh', async () => {
-    broadcast();
-    return { ok: true };
-  });
-  orca.panels?.handle('changes.action', async (input) => {
-    const payload = (input ?? {}) as { action?: ActionId; change?: string };
-    if (!payload.action || !(payload.action in SKILL_BY_ACTION)) {
-      return { ok: false };
-    }
-    return performAction(payload.action, payload.change);
-  });
-  orca.panels?.handle('changes.detail', async (input) => {
-    const payload = (input ?? {}) as { name?: string };
-    const workspace = await focused();
-    if (!workspace || !payload.name) {
-      return { name: payload.name ?? '', files: [] };
-    }
-    return readChangeDetail(join(workspace.path, 'aspec'), payload.name);
-  });
-
-  orca.commands.register('ancleto.openBoard', async () => {
-    const workspace = await focused();
+  const openBoard = async (): Promise<void> => {
+    const workspace = await resolveWorkspace(orca);
     if (!workspace) {
       await notify(orca, 'Ancleto', 'Necesitás un workspace enfocado.');
       return;
@@ -180,6 +171,41 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     } catch (error) {
       await notify(orca, 'Ancleto board', `No pude abrir: ${(error as Error).message}`);
     }
+  };
+
+  orca.panels?.handle('changes.list', async () => (await readAspec()).changes);
+  orca.panels?.handle('specs.list', async () => (await readAspec()).specs);
+  orca.panels?.handle('aspec.status', async () => {
+    const state = await readAspec();
+    return { present: state.present, workspace: state.workspace };
+  });
+  orca.panels?.handle('aspec.init', async () => {
+    await handlers['ancleto.init']();
+    broadcast();
+    return { ok: true };
+  });
+  orca.panels?.handle('refresh', async () => {
+    broadcast();
+    return { ok: true };
+  });
+  orca.panels?.handle('changes.action', async (input) => {
+    const payload = (input ?? {}) as { action?: ActionId; change?: string };
+    if (!payload.action || !(payload.action in SKILL_BY_ACTION)) {
+      return { ok: false };
+    }
+    return performAction(payload.action, payload.change);
+  });
+  orca.panels?.handle('changes.detail', async (input) => {
+    const payload = (input ?? {}) as { name?: string };
+    const workspace = await resolveWorkspace(orca);
+    if (!workspace || !payload.name) {
+      return { name: payload.name ?? '', files: [] };
+    }
+    return readChangeDetail(join(workspace.path, 'aspec'), payload.name);
+  });
+
+  orca.commands.register('ancleto.openBoard', async () => {
+    await openBoard();
   });
 
   let watcher: FSWatcher | null = null;
@@ -188,7 +214,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const restartWatcher = async (): Promise<void> => {
     watcher?.close();
     watcher = null;
-    const workspace = await focused();
+    const workspace = await resolveWorkspace(orca);
     if (!workspace) {
       return;
     }
@@ -216,7 +242,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   void restartWatcher();
 
-  orca.log(`ancleto-sdd: ${COMMANDS.length} comandos, panel activo`);
+  orca.log(`ancleto-sdd: ${COMMANDS.length} comandos, panel + board`);
 }
 
 export async function deactivate(): Promise<void> {}

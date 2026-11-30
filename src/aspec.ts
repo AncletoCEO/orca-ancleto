@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ChangeDetail, ChangeFile, ChangeStatus, ChangeSummary } from './protocol.js';
+import type { ChangeDetail, ChangeFile, ChangeStatus, ChangeSummary } from './protocol.ts';
 
 export interface ParsedTasks {
   total: number;
