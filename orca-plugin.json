@@ -1,0 +1,127 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "ancleto-sdd",
+  "name": "Ancleto SDD",
+  "version": "0.1.0",
+  "description": "Ancleto (@ancleto/spec) en Orca: panel de changes/specs, comandos SDD y memoria.",
+  "author": {
+    "name": "AncletoCEO",
+    "url": "https://github.com/AncletoCEO"
+  },
+  "repository": "https://github.com/AncletoCEO/orca-ancleto",
+  "license": "MIT",
+  "icon": "icon.png",
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "engines": {
+    "orca": ">=1.4.253"
+  },
+  "main": "src/main.ts",
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "terminal:send"
+    },
+    {
+      "kind": "terminal:read"
+    },
+    {
+      "kind": "notifications:show"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "agent:launch"
+    },
+    {
+      "kind": "agent:read"
+    }
+  ],
+  "contributes": {
+    "panels": [
+      {
+        "id": "ancleto",
+        "title": "Ancleto",
+        "icon": "flag",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      },
+      {
+        "on": "agent.status.changed"
+      }
+    ],
+    "commands": [
+      {
+        "id": "ancleto.init",
+        "title": "Ancleto: inicializar proyecto",
+        "when": "workspace"
+      },
+      {
+        "id": "ancleto.status",
+        "title": "Ancleto: estado de memoria",
+        "when": "workspace"
+      },
+      {
+        "id": "ancleto.discovery",
+        "title": "Ancleto: technical seed",
+        "when": "workspace"
+      },
+      {
+        "id": "ancleto.memoryDoctor",
+        "title": "Ancleto: reparar memoria",
+        "when": "workspace"
+      },
+      {
+        "id": "ancleto.specsCheck",
+        "title": "Ancleto: validar specs",
+        "when": "workspace"
+      }
+    ],
+    "settings": [
+      {
+        "key": "cli",
+        "title": "Comando del CLI",
+        "type": "string",
+        "default": "npx -y -p @ancleto/spec ancleto"
+      },
+      {
+        "key": "agent",
+        "title": "Agente por defecto",
+        "type": "string",
+        "default": "opencode"
+      },
+      {
+        "key": "tier",
+        "title": "Tier",
+        "type": "string",
+        "enum": [
+          "normal",
+          "minimo",
+          "gratis"
+        ],
+        "default": "minimo"
+      },
+      {
+        "key": "lang",
+        "title": "Idioma de artifacts",
+        "type": "string",
+        "enum": [
+          "auto",
+          "es",
+          "en",
+          "pt"
+        ],
+        "default": "auto"
+      }
+    ]
+  }
+}

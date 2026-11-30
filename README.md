@@ -1,0 +1,43 @@
+# Plugin de Orca · Ancleto SDD
+
+Plugin de Orca que expone `@ancleto/spec`: panel de changes/specs, comandos SDD y memoria.
+
+## Qué aporta
+
+- **Panel `Ancleto`** (sidebar, `ui: "components"`):
+  - Tab **Changes**: fila por change de `aspec/changes/` con status y progreso (`checked/total`)
+    desde `tasks.md`, incluido `aspec/changes/archive/`.
+  - Tab **Specs**: lista de `aspec/specs/<capability>/`.
+  - Acciones **New / Apply / Verify / Archive** que lanzan el agente configurado y le envían
+    `/cleto-new`, `/cleto-apply <change>`, `/cleto-verify <change>` o `/cleto-archive <change>`.
+  - Auto-refresh por eventos (`workspace.changed`, `agent.status.changed`) y watcher de `aspec/`.
+- **Comandos**: `init`, `status`, `discovery`, `memory doctor`, `specs check` en el workspace activo.
+- **Settings**: `cli`, `agent`, `tier`, `lang`.
+
+## Memoria
+
+`contributes.mcpServers` está **reservado** en Orca 1.4.253 (disponible desde 1.4.276). La memoria
+se configura con `ancleto init`, que escribe el MCP del agente elegido.
+
+## Skills
+
+Las skills SDD (`/cleto-*`) **no** viajan en el plugin (`contributes.skills` reservado). Se instalan
+en el agente con `ancleto install`/`init`. Las acciones del panel asumen que el agente las tiene.
+
+## Permisos
+
+`workspace:read`, `terminal:send`, `terminal:read`, `notifications:show`, `settings:own`,
+`agent:launch`, `agent:read`. Al agregar panel/eventos/capabilities, Orca pide **re-aprobar**.
+
+## Desarrollo
+
+```sh
+npm install
+orca plugin types .      # tipos de Orca en .orca/ (necesario para `npm run typecheck`)
+npm test                 # upstream: node --test
+npm run typecheck        # tsc (incluye panel.tsx)
+npm run validate         # orca plugin validate .
+npm run check            # orca plugin check . (renderiza el panel)
+```
+
+Si `orca` no está en el `PATH`, usá `~/.config/orca/linux-orca-cli-shim/orca`.
