@@ -9,6 +9,17 @@ export interface ChangeSummary {
   checked: number;
   nextTask?: string;
   archived: boolean;
+  date?: string;
+}
+
+export interface ChangeFile {
+  path: string;
+  content: string;
+}
+
+export interface ChangeDetail {
+  name: string;
+  files: ChangeFile[];
 }
 
 export interface PanelState {

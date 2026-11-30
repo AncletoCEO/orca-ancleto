@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ChangeStatus, ChangeSummary } from './protocol.js';
+import type { ChangeDetail, ChangeFile, ChangeStatus, ChangeSummary } from './protocol.js';
 
 export interface ParsedTasks {
   total: number;
@@ -64,6 +64,12 @@ async function readChange(dir: string, name: string, archived: boolean): Promise
     content = null;
   }
   const parsed = content ? parseTasks(content) : { total: 0, checked: 0 };
+  let date: string | undefined;
+  try {
+    date = (await stat(dir)).mtime.toISOString();
+  } catch {
+    date = undefined;
+  }
   return {
     name,
     archived,
@@ -76,6 +82,7 @@ async function readChange(dir: string, name: string, archived: boolean): Promise
     total: parsed.total,
     checked: parsed.checked,
     nextTask: parsed.nextTask,
+    date,
   };
 }
 
@@ -115,4 +122,53 @@ export async function readChanges(aspecDir: string): Promise<ChangeSummary[]> {
 
   result.sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name));
   return result;
+}
+
+async function collectMarkdown(dir: string, prefix: string, files: ChangeFile[]): Promise<void> {
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const child = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      await collectMarkdown(child, `${prefix}/${entry.name}`, files);
+    } else if (entry.name.endsWith('.md')) {
+      try {
+        files.push({ path: `${prefix}/${entry.name}`, content: await readFile(child, 'utf8') });
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
+export async function readChangeDetail(aspecDir: string, name: string): Promise<ChangeDetail> {
+  const candidates = [
+    join(aspecDir, 'changes', name),
+    join(aspecDir, 'changes', 'archive', name),
+  ];
+  let dir: string | null = null;
+  for (const candidate of candidates) {
+    if (await isDirectory(candidate)) {
+      dir = candidate;
+      break;
+    }
+  }
+  if (!dir) {
+    return { name, files: [] };
+  }
+
+  const files: ChangeFile[] = [];
+  for (const file of ['proposal.md', 'design.md', 'tasks.md']) {
+    try {
+      files.push({ path: file, content: await readFile(join(dir, file), 'utf8') });
+    } catch {
+      /* missing file */
+    }
+  }
+  await collectMarkdown(join(dir, 'specs'), 'specs', files);
+  return { name, files };
 }

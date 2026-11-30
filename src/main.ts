@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process';
 import { watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { COMMANDS, createHandlers } from './commands.js';
-import { readChanges } from './aspec.js';
+import { readChangeDetail, readChanges } from './aspec.js';
 import { listSpecs } from './specs.js';
 import type { ActionId, ChangeSummary } from './protocol.js';
 import type { Deps, OrcaWorkerApi } from './types.js';
@@ -144,6 +145,41 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       return { ok: false };
     }
     return performAction(payload.action, payload.change);
+  });
+  orca.panels?.handle('changes.detail', async (input) => {
+    const payload = (input ?? {}) as { name?: string };
+    const workspace = await focused();
+    if (!workspace || !payload.name) {
+      return { name: payload.name ?? '', files: [] };
+    }
+    return readChangeDetail(join(workspace.path, 'aspec'), payload.name);
+  });
+
+  orca.commands.register('ancleto.openBoard', async () => {
+    const workspace = await focused();
+    if (!workspace) {
+      await notify(orca, 'Ancleto', 'Necesitás un workspace enfocado.');
+      return;
+    }
+    if (!orca.host.has('editor.open')) {
+      await notify(orca, 'Ancleto', 'Orca no ofrece editor.open en esta versión.');
+      return;
+    }
+    const aspecDir = join(workspace.path, 'aspec');
+    try {
+      await mkdir(aspecDir, { recursive: true });
+      await writeFile(join(aspecDir, 'board.ancleto'), 'Ancleto board\n', { flag: 'a' });
+    } catch {
+      /* ignore */
+    }
+    try {
+      await orca.host.call('editor.open', {
+        workspaceId: workspace.workspaceId,
+        path: 'aspec/board.ancleto',
+      });
+    } catch (error) {
+      await notify(orca, 'Ancleto board', `No pude abrir: ${(error as Error).message}`);
+    }
   });
 
   let watcher: FSWatcher | null = null;

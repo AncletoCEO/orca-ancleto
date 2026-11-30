@@ -39,6 +39,9 @@
     },
     {
       "kind": "agent:read"
+    },
+    {
+      "kind": "workspace:write"
     }
   ],
   "contributes": {
@@ -49,6 +52,23 @@
         "icon": "flag",
         "entry": "src/panel.tsx",
         "ui": "components"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "board",
+        "title": "Ancleto board",
+        "extensions": [".ancleto"],
+        "entry": "board/main.ts",
+        "priority": "default"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "board",
+        "title": "Ancleto board",
+        "extension": ".ancleto",
+        "template": "templates/board.ancleto"
       }
     ],
     "events": [
@@ -83,6 +103,11 @@
       {
         "id": "ancleto.specsCheck",
         "title": "Ancleto: validar specs",
+        "when": "workspace"
+      },
+      {
+        "id": "ancleto.openBoard",
+        "title": "Ancleto: abrir board",
         "when": "workspace"
       }
     ],

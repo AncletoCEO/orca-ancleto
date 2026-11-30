@@ -1,6 +1,14 @@
 # Plugin de Orca · Ancleto SDD
 
-Plugin de Orca que expone `@ancleto/spec`: panel de changes/specs, comandos SDD y memoria.
+Plugin de Orca que expone `@ancleto/spec`: panel de changes/specs, board Kanban, comandos SDD y memoria.
+
+## Instalar
+
+```sh
+orca plugin install AncletoCEO/orca-ancleto
+```
+
+Necesita Orca `>=1.4.253`. Te muestra los permisos y pide aprobación.
 
 ## Qué aporta
 
@@ -11,7 +19,11 @@ Plugin de Orca que expone `@ancleto/spec`: panel de changes/specs, comandos SDD 
   - Acciones **New / Apply / Verify / Archive** que lanzan el agente configurado y le envían
     `/cleto-new`, `/cleto-apply <change>`, `/cleto-verify <change>` o `/cleto-archive <change>`.
   - Auto-refresh por eventos (`workspace.changed`, `agent.status.changed`) y watcher de `aspec/`.
-- **Comandos**: `init`, `status`, `discovery`, `memory doctor`, `specs check` en el workspace activo.
+- **Board Kanban** (`board/main.ts`, custom editor `.ancleto`): columnas Planning / Not started /
+  In progress / Ready to archive / Archived (colapsada), cards con progreso y próxima tarea, detalle
+  por change y acciones. Se abre con `Ancleto: abrir board` (crea `aspec/board.ancleto`).
+- **Comandos**: `init`, `status`, `discovery`, `memory doctor`, `specs check`, `abrir board` en el
+  workspace activo.
 - **Settings**: `cli`, `agent`, `tier`, `lang`.
 
 ## Memoria
@@ -26,8 +38,9 @@ en el agente con `ancleto install`/`init`. Las acciones del panel asumen que el 
 
 ## Permisos
 
-`workspace:read`, `terminal:send`, `terminal:read`, `notifications:show`, `settings:own`,
-`agent:launch`, `agent:read`. Al agregar panel/eventos/capabilities, Orca pide **re-aprobar**.
+`workspace:read`, `workspace:write`, `terminal:send`, `terminal:read`, `notifications:show`,
+`settings:own`, `agent:launch`, `agent:read`. Al agregar panel/board/eventos/capabilities, Orca pide
+**re-aprobar**.
 
 ## Desarrollo
 
