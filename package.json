@@ -6,6 +6,7 @@
   "description": "Plugin de Orca que expone @ancleto/spec (flujo SDD + memoria).",
   "scripts": {
     "test": "node --test test/*.test.ts",
+    "test:contract": "node scripts/contract-check.mjs",
     "typecheck": "tsc --noEmit",
     "types": "orca plugin types .",
     "validate": "orca plugin validate .",

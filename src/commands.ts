@@ -11,7 +11,7 @@ export const COMMANDS = [
 
 export type CommandId = (typeof COMMANDS)[number];
 
-const DEFAULT_CLI = 'npx -y -p @ancleto/spec ancleto';
+const DEFAULT_CLI = 'npx -y -p @ancleto/spec@0.44.0 ancleto';
 
 function splitCli(cli: string): { bin: string; args: string[] } {
   const parts = cli.trim().split(/\s+/).filter(Boolean);

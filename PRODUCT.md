@@ -92,7 +92,16 @@ aspec/
 
 ## Project Commands
 
-_No configurados todavía. Se declaran al crear el scaffold del plugin._
+Comandos declarados (se corren antes de cerrar una tarea):
+
+- **Tests**: `npm test`
+- **Typecheck**: `npm run typecheck`
+
+- **Contrato del CLI** (solo al actualizar `@ancleto/spec`): `npm run test:contract`
+  (requiere red; ejecuta el CLI pinneado y verifica sus subcomandos/flags).
+- **Format check**: `not-configured` (el proyecto no declara formatter).
+- **Manifest/panel**: `npm run validate` y `npm run check` requieren el CLI `orca` en el
+  `PATH` (ver README); no son obligatorios si no está disponible.
 
 <!-- LOCKED: test-block -->
 Contexto gestionado por @ancleto/spec — no editar: se re-aplica en cada actualizacion.

@@ -118,7 +118,7 @@
         "key": "cli",
         "title": "Comando del CLI",
         "type": "string",
-        "default": "npx -y -p @ancleto/spec ancleto"
+        "default": "npx -y -p @ancleto/spec@0.44.0 ancleto"
       },
       {
         "key": "agent",
