@@ -70,7 +70,7 @@ async function readChange(dir: string, name: string, archived: boolean): Promise
   } catch {
     date = undefined;
   }
-  return {
+  const summary: ChangeSummary = {
     name,
     archived,
     status: deriveStatus({
@@ -81,9 +81,14 @@ async function readChange(dir: string, name: string, archived: boolean): Promise
     }),
     total: parsed.total,
     checked: parsed.checked,
-    nextTask: parsed.nextTask,
-    date,
   };
+  if (parsed.nextTask !== undefined) {
+    summary.nextTask = parsed.nextTask;
+  }
+  if (date !== undefined) {
+    summary.date = date;
+  }
+  return summary;
 }
 
 export async function readChanges(aspecDir: string): Promise<ChangeSummary[]> {
