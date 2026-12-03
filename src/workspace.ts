@@ -28,29 +28,41 @@ export async function resolveWorkspace(orca: OrcaWorkerApi): Promise<FocusedWork
     return null;
   }
 
-  let context: { displayName?: string; branch?: string } | null = null;
+  let context: { workspaceId?: string; displayName?: string; branch?: string } | null = null;
   if (orca.host.has('workspace.readContext')) {
     try {
-      context = await orca.host.call<{ displayName?: string; branch?: string } | null>(
-        'workspace.readContext',
-        {},
-      );
+      context = await orca.host.call<{
+        workspaceId?: string;
+        displayName?: string;
+        branch?: string;
+      } | null>('workspace.readContext', {});
     } catch {
       context = null;
     }
   }
 
   let match: WorkspaceRow | undefined;
-  if (context?.displayName) {
-    match = rows.find((row) => row.name === context?.displayName);
+  if (context?.workspaceId) {
+    match = rows.find((row) => row.id === context?.workspaceId);
+  }
+  if (!match && context?.displayName) {
+    const byName = rows.filter((row) => row.name === context?.displayName);
+    if (byName.length === 1) {
+      match = byName[0];
+    }
   }
   if (!match && context?.branch) {
-    match = rows.find((row) => row.branch === context?.branch);
+    const byBranch = rows.filter((row) => row.branch === context?.branch);
+    if (byBranch.length === 1) {
+      match = byBranch[0];
+    }
   }
   if (!match && rows.length === 1) {
     match = rows[0];
   }
+  if (!match) {
+    return null;
+  }
 
-  const resolved = match ?? rows[0];
-  return { workspaceId: resolved.id, path: resolved.path };
+  return { workspaceId: match.id, path: match.path };
 }
