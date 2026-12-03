@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "ancleto-sdd",
   "name": "Ancleto SDD",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Ancleto (@ancleto/spec) en Orca: panel de changes/specs, comandos SDD y memoria.",
   "author": {
     "name": "AncletoCEO",
